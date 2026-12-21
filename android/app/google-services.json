@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "699977572600",
+    "project_id": "mytagihan-9b09b",
+    "storage_bucket": "mytagihan-9b09b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:699977572600:android:7d5491529eb276da769b0d",
+        "android_client_info": {
+          "package_name": "com.example.mytagihan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-Vsq_4X8RNJ3zl36_436sISCY-4BpafU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
