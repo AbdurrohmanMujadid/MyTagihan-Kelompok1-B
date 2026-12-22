@@ -1,5 +1,3 @@
-# Aplikasi mobile Flutter offline-first untuk mencatat, mengelola, dan mengingatkan tagihan rutin dengan GetX, SQLite, Firebase Auth, Cloud Firestore, dan notifikasi lokal.
-
 # MyTagihan
 
 Aplikasi mobile berbasis Flutter untuk mencatat, memantau, dan mengingatkan tagihan rutin secara **offline-first**. Data tagihan disimpan terlebih dahulu di SQLite lokal agar tetap responsif tanpa koneksi internet, lalu disinkronkan ke Cloud Firestore per akun pengguna.
