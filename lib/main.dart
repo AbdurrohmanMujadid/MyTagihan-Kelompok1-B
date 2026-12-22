@@ -6,6 +6,7 @@ import 'controllers/auth_controller.dart';
 import 'controllers/bill_controller.dart';
 import 'firebase_options.dart';
 import 'routes/app_routes.dart';
+import 'services/notification_service.dart';
 import 'views/auth_view.dart';
 import 'views/bill_detail_view.dart';
 import 'views/bill_form_view.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await NotificationService.instance.initialize();
   runApp(const MyApp());
 }
 

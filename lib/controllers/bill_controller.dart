@@ -5,8 +5,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
 
 import '../models/bill_model.dart';
+import '../routes/app_routes.dart';
 import '../services/firestore_service.dart';
 import '../services/local_db_service.dart';
+import '../services/notification_service.dart';
 import 'auth_controller.dart';
 
 class BillFormatters {
@@ -108,13 +110,17 @@ class BillController extends GetxController {
   BillController({
     LocalDbService? localDbService,
     FirestoreService? firestoreService,
+    NotificationService? notificationService,
     AuthController? authController,
   })  : _localDbService = localDbService ?? LocalDbService.instance,
         _firestoreService = firestoreService ?? FirestoreService(),
+        _notificationService =
+            notificationService ?? NotificationService.instance,
         _authController = authController ?? Get.find<AuthController>();
 
   final LocalDbService _localDbService;
   final FirestoreService _firestoreService;
+  final NotificationService _notificationService;
   final AuthController _authController;
   final Random _random = Random();
 
@@ -137,6 +143,7 @@ class BillController extends GetxController {
 
   Worker? _authWorker;
   String? _activeUid;
+  bool _permissionAskedThisSession = false;
 
   List<BillModel> get filteredBills {
     final status = selectedStatusFilter.value;
@@ -207,6 +214,27 @@ class BillController extends GetxController {
     return null;
   }
 
+  Future<void> onMainViewReady() async {
+    if (!_permissionAskedThisSession) {
+      _permissionAskedThisSession = true;
+      await _notificationService.requestPermissions();
+    }
+
+    final pendingId = _notificationService.pendingBillId;
+    if (pendingId != null && _activeUid != null) {
+      _notificationService.clearPendingBillId();
+      Get.toNamed(AppRoutes.billDetail, arguments: pendingId);
+    }
+  }
+
+  Future<bool> testInstantNotification() {
+    return _notificationService.showTestNotification();
+  }
+
+  Future<bool> testDelayedNotification({int seconds = 5}) {
+    return _notificationService.scheduleTestReminder(seconds: seconds);
+  }
+
   void _handleUserChanged(User? user) {
     final nextUid = user?.uid;
     if (nextUid == _activeUid) return;
@@ -219,6 +247,8 @@ class BillController extends GetxController {
       bills.clear();
       isLoading.value = false;
       isSyncing.value = false;
+      _permissionAskedThisSession = false;
+      unawaited(_notificationService.cancelAllReminders());
       return;
     }
 
@@ -232,6 +262,7 @@ class BillController extends GetxController {
       if (_activeUid != uid) return;
       _sortBills(localBills);
       bills.assignAll(localBills);
+      unawaited(_notificationService.syncRemindersForBills(localBills));
     } catch (_) {
       syncNotice.value = 'Gagal membaca cache lokal di perangkat.';
     } finally {
@@ -257,6 +288,7 @@ class BillController extends GetxController {
       await _localDbService.replaceBillsForUser(uid, remoteBills);
       _sortBills(remoteBills);
       bills.assignAll(remoteBills);
+      unawaited(_notificationService.syncRemindersForBills(remoteBills));
       syncNotice.value = null;
     } on TimeoutException {
       if (showErrorNotice && _activeUid == uid) {
@@ -294,8 +326,10 @@ class BillController extends GetxController {
     isSaving.value = true;
     try {
       final now = DateTime.now();
-      final billId = 'bill_${now.microsecondsSinceEpoch}_${_random.nextInt(9999)}';
-      final normalizedDueDate = DateTime(dueDate.year, dueDate.month, dueDate.day);
+      final billId =
+          'bill_${now.microsecondsSinceEpoch}_${_random.nextInt(9999)}';
+      final normalizedDueDate =
+          DateTime(dueDate.year, dueDate.month, dueDate.day);
       final trimmedNotes = notes?.trim();
 
       final newBill = BillModel(
@@ -319,6 +353,8 @@ class BillController extends GetxController {
       final updatedList = List<BillModel>.from(bills)..add(newBill);
       _sortBills(updatedList);
       bills.assignAll(updatedList);
+
+      unawaited(_notificationService.scheduleBillReminder(newBill));
 
       await _tryCloudWrite(
         () => _firestoreService.saveBill(newBill).timeout(_cloudTimeout),
@@ -348,7 +384,8 @@ class BillController extends GetxController {
     isSaving.value = true;
     try {
       final now = DateTime.now();
-      final normalizedDueDate = DateTime(dueDate.year, dueDate.month, dueDate.day);
+      final normalizedDueDate =
+          DateTime(dueDate.year, dueDate.month, dueDate.day);
       final trimmedNotes = notes?.trim();
 
       final updatedBill = BillModel(
@@ -374,6 +411,8 @@ class BillController extends GetxController {
           .toList();
       _sortBills(updatedList);
       bills.assignAll(updatedList);
+
+      unawaited(_notificationService.scheduleBillReminder(updatedBill));
 
       await _tryCloudWrite(
         () => _firestoreService.saveBill(updatedBill).timeout(_cloudTimeout),
@@ -412,6 +451,12 @@ class BillController extends GetxController {
       _sortBills(updatedList);
       bills.assignAll(updatedList);
 
+      if (nextPaid) {
+        unawaited(_notificationService.cancelBillReminder(bill.notificationId));
+      } else {
+        unawaited(_notificationService.scheduleBillReminder(updatedBill));
+      }
+
       await _tryCloudWrite(
         () => _firestoreService
             .updatePaidStatus(
@@ -437,6 +482,7 @@ class BillController extends GetxController {
     try {
       await _localDbService.deleteBill(bill.id, userId: uid);
       bills.removeWhere((item) => item.id == bill.id);
+      unawaited(_notificationService.cancelBillReminder(bill.notificationId));
 
       await _tryCloudWrite(
         () => _firestoreService

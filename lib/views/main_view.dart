@@ -36,6 +36,54 @@ class MainView extends StatelessWidget {
     }
   }
 
+  Future<void> _showNotificationTestDialog(
+    BuildContext context,
+    BillController billController,
+  ) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Tes Notifikasi'),
+        content: const Text(
+          'Pilih mode pengujian untuk memastikan izin & pengingat Android sudah aktif.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Tutup'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(dialogContext).pop('delayed'),
+            child: const Text('Tunda 5 Detik'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('instant'),
+            child: const Text('Tampilkan Sekarang'),
+          ),
+        ],
+      ),
+    );
+
+    if (choice == null || !context.mounted) return;
+
+    final ok = choice == 'instant'
+        ? await billController.testInstantNotification()
+        : await billController.testDelayedNotification(seconds: 5);
+
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          !ok
+              ? 'Izin notifikasi belum diberikan. Aktifkan di Pengaturan aplikasi.'
+              : (choice == 'instant'
+                  ? 'Notifikasi dikirim. Cek bilah notifikasi di atas.'
+                  : 'Pengingat dijadwalkan dalam 5 detik. Coba keluar ke layar utama.'),
+        ),
+      ),
+    );
+  }
+
   IconData _categoryIcon(String category) {
     switch (category) {
       case 'Kos/Hunian':
@@ -57,7 +105,10 @@ class MainView extends StatelessWidget {
     final billController = Get.find<BillController>();
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      billController.onMainViewReady();
+    });
+    
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -75,6 +126,14 @@ class MainView extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Tes notifikasi',
+            onPressed: () => _showNotificationTestDialog(
+              context,
+              billController,
+            ),
+            icon: const Icon(Icons.notifications_outlined),
+          ),
           Obx(() {
             final isSyncing = billController.isSyncing.value;
             return IconButton(

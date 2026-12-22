@@ -267,7 +267,7 @@ class _BillFormViewState extends State<BillFormView> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Penjadwalan notifikasi otomatis diaktifkan pada Tahap 4.',
+                  'Pengingat dikirim otomatis pukul 09:00 sesuai pilihan di bawah.',
                   style: textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
