@@ -2,7 +2,12 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'controllers/auth_controller.dart';
 import 'firebase_options.dart';
+import 'routes/app_routes.dart';
+import 'views/auth_view.dart';
+import 'views/main_view.dart';
+import 'views/splash_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,11 +25,35 @@ class MyApp extends StatelessWidget {
     return GetMaterialApp(
       title: 'MyTagihan',
       debugShowCheckedModeBanner: false,
-      home: const Scaffold(
-        body: Center(
-          child: Text('Firebase & GetX siap digunakan!'),
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF0F766E),
+        ),
+        useMaterial3: true,
+        inputDecorationTheme: InputDecorationTheme(
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
+      initialBinding: BindingsBuilder(() {
+        Get.put<AuthController>(AuthController(), permanent: true);
+      }),
+      initialRoute: AppRoutes.splash,
+      getPages: [
+        GetPage(
+          name: AppRoutes.splash,
+          page: () => const SplashView(),
+        ),
+        GetPage(
+          name: AppRoutes.login,
+          page: () => const AuthView(),
+        ),
+        GetPage(
+          name: AppRoutes.main,
+          page: () => const MainView(),
+        ),
+      ],
     );
   }
 }
